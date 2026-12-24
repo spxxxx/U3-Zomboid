@@ -539,6 +539,7 @@ namespace SDG.Unturned
 		private static void onStaminaUpdated(byte newStamina)
 		{
 			staminaProgress.state = newStamina / 100f;
+			RefreshMoodles();
 		}
 
 		private static void onOxygenUpdated(byte newOxygen)
@@ -769,6 +770,8 @@ namespace SDG.Unturned
 
 			statusIconsContainer.SizeOffset_X = offset - 10;
 			statusIconsContainer.IsVisible = offset > 0;
+
+			RefreshMoodles();
 		}
 
 		private static void updateLifeBoxVisibility()
@@ -880,6 +883,10 @@ namespace SDG.Unturned
 				oxygenProgress.PositionOffset_Y = lifeBoxOffset + 5;
 				lifeBoxOffset += 30;
 			}
+
+			// Same map, mode and plugin rules as the meters.
+			moodlesPanel?.SetAllowed(foodVisible, waterVisible, virusVisible, staminaVisible);
+			RefreshMoodles();
 
 			lifeBox.SizeOffset_Y = lifeBoxOffset - 5;
 			lifeBox.PositionOffset_Y = -lifeBox.SizeOffset_Y;
@@ -1565,6 +1572,7 @@ namespace SDG.Unturned
 			OptionsSettings.OnUnitSystemChanged -= OnUnitSystemChanged;
 
 			Player.LocalPlayer.life.OnIsAsphyxiatingChanged -= OnIsAsphyxiatingChanged;
+			moodlesPanel = null;
 		}
 
 		public PlayerLifeUI()
@@ -2360,6 +2368,7 @@ namespace SDG.Unturned
 			statusIconsContainer.AddChild(arrestBox);
 			arrestBox.IsVisible = false;
 
+			InitializeMoodles();
 			updateIcons();
 			updateLifeBoxVisibility();
 			UpdateVehicleBoxVisibility();
