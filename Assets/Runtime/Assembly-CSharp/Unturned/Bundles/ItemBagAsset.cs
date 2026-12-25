@@ -12,6 +12,12 @@ namespace SDG.Unturned
 		private byte _height;
 		public byte height => _height;
 
+		/// <summary>
+		/// Percentage (0 to 100) taken off the weight of the items stored inside while worn,
+		/// from the optional "Weight_Reduction" value. Does not affect the bag's own weight.
+		/// </summary>
+		public float weightReduction { get; private set; }
+
 		public override void BuildDescription(ItemDescriptionBuilder builder, Item itemInstance)
 		{
 			base.BuildDescription(builder, itemInstance);
@@ -34,6 +40,10 @@ namespace SDG.Unturned
 				_width = p.data.ParseUInt8("Width");
 				_height = p.data.ParseUInt8("Height");
 			}
+
+			float parsedReduction = p.data.ParseFloat("Weight_Reduction", defaultValue: 0.0f);
+			// NaN fails the comparison and becomes zero.
+			weightReduction = parsedReduction > 0.0f ? UnityEngine.Mathf.Min(parsedReduction, 100.0f) : 0.0f;
 		}
 
 		internal override void BuildCargoData(CargoBuilder builder)
