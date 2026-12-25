@@ -499,6 +499,16 @@ namespace SDG.Unturned
 		/// </summary>
 		public float equipableMovementSpeedMultiplier = 1.0f;
 
+		/// <summary>
+		/// Provisional weight for items without a "Weight_Kg" value.
+		/// </summary>
+		public const float DEFAULT_WEIGHT_KG = 0.5f;
+
+		/// <summary>
+		/// Weight of one item instance, from the optional "Weight_Kg" value. Never negative.
+		/// </summary>
+		public float weightKg { get; private set; } = DEFAULT_WEIGHT_KG;
+
 		protected AudioClip _equip;
 		public AudioClip equip => _equip;
 
@@ -989,6 +999,10 @@ namespace SDG.Unturned
 
 			// This is always loaded regardless of canPlayerEquip because gun attachments affect equipable speed multiplier.
 			equipableMovementSpeedMultiplier = p.data.ParseFloat("Equipable_Movement_Speed_Multiplier", defaultValue: 1.0f);
+
+			float parsedWeightKg = p.data.ParseFloat("Weight_Kg", defaultValue: DEFAULT_WEIGHT_KG);
+			bool isWeightValid = parsedWeightKg >= 0.0f && !float.IsInfinity(parsedWeightKg); // Also false for NaN.
+			weightKg = isWeightValid ? parsedWeightKg : DEFAULT_WEIGHT_KG;
 
 			if (canPlayerEquip)
 			{
