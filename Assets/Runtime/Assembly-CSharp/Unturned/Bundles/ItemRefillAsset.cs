@@ -20,11 +20,6 @@ namespace SDG.Unturned
 		public AudioClip use => _use;
 
 		/// <summary>
-		/// Weight of a full load of water, from the optional "Content_Weight_Kg" value. Never negative.
-		/// </summary>
-		public float contentWeightKg { get; private set; }
-
-		/// <summary>
 		/// Kept for backwards compatibility with plugins.
 		/// </summary>
 		[System.Obsolete("Replaced by separate stats for each water type")]
@@ -372,10 +367,6 @@ namespace SDG.Unturned
 		public override void PopulateAsset(in PopulateAssetParameters p)
 		{
 			base.PopulateAsset(in p);
-
-			float parsedContentWeightKg = p.data.ParseFloat("Content_Weight_Kg", defaultValue: 0.0f);
-			bool isContentWeightValid = parsedContentWeightKg > 0.0f && !float.IsInfinity(parsedContentWeightKg);
-			contentWeightKg = isContentWeightValid ? parsedContentWeightKg : 0.0f;
 
 			_use = LoadRedirectableAsset<AudioClip>(p.bundle, "Use", p.data, "ConsumeAudioClip");
 

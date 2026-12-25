@@ -14,11 +14,6 @@ namespace SDG.Unturned
 		protected ushort _fuel;
 		public ushort fuel => _fuel;
 
-		/// <summary>
-		/// Weight of a full load of fuel, from the optional "Content_Weight_Kg" value. Never negative.
-		/// </summary>
-		public float contentWeightKg { get; private set; }
-
 		public bool shouldDeleteAfterFillingTarget
 		{
 			get;
@@ -64,10 +59,6 @@ namespace SDG.Unturned
 			fuelState = System.BitConverter.GetBytes(fuel);
 			shouldDeleteAfterFillingTarget = p.data.ParseBool("Delete_After_Filling_Target");
 			shouldAlwaysSpawnFull = p.data.ParseBool("Always_Spawn_Full");
-
-			float parsedContentWeightKg = p.data.ParseFloat("Content_Weight_Kg", defaultValue: 0.0f);
-			bool isContentWeightValid = parsedContentWeightKg > 0.0f && !float.IsInfinity(parsedContentWeightKg);
-			contentWeightKg = isContentWeightValid ? parsedContentWeightKg : 0.0f;
 		}
 	}
 }
