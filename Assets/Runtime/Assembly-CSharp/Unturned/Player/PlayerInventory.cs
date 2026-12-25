@@ -1736,6 +1736,8 @@ namespace SDG.Unturned
 
 		private void onItemUpdated(byte page, byte index, ItemJar jar)
 		{
+			MarkCarriedWeightDirty(page);
+
 			onInventoryUpdated?.Invoke(page, index, jar);
 
 			incrementUpdateIndex();

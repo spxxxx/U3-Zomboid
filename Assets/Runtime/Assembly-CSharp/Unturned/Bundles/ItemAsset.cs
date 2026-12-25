@@ -505,7 +505,7 @@ namespace SDG.Unturned
 		public const float DEFAULT_WEIGHT_KG = 0.5f;
 
 		/// <summary>
-		/// Weight of one item instance, from the optional "Weight_Kg" value. Never negative.
+		/// Weight of one unit (see Item.amount), from the optional "Weight_Kg" value. Never negative.
 		/// </summary>
 		public float weightKg { get; private set; } = DEFAULT_WEIGHT_KG;
 
