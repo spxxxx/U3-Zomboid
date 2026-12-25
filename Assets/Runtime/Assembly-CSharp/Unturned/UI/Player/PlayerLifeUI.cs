@@ -685,6 +685,9 @@ namespace SDG.Unturned
 
 			int offset = 0;
 
+			// Must run first: vanilla alerts below depend on what the moodles are showing.
+			RefreshMoodles();
+
 			bleedingBox.IsVisible = player.life.isBleeding && showAny;
 			if (bleedingBox.IsVisible)
 			{
@@ -706,21 +709,21 @@ namespace SDG.Unturned
 			}
 
 			starvedBox.PositionOffset_X = offset;
-			starvedBox.IsVisible = player.life.food == 0 && showAny;
+			starvedBox.IsVisible = player.life.food == 0 && showAny && !IsMoodleShowing(EMoodle.Hunger);
 			if (starvedBox.IsVisible)
 			{
 				offset += 60;
 			}
 
 			dehydratedBox.PositionOffset_X = offset;
-			dehydratedBox.IsVisible = player.life.water == 0 && showAny;
+			dehydratedBox.IsVisible = player.life.water == 0 && showAny && !IsMoodleShowing(EMoodle.Thirst);
 			if (dehydratedBox.IsVisible)
 			{
 				offset += 60;
 			}
 
 			infectedBox.PositionOffset_X = offset;
-			infectedBox.IsVisible = player.life.virus == 0 && showAny;
+			infectedBox.IsVisible = player.life.virus == 0 && showAny && !IsMoodleShowing(EMoodle.Sickness);
 			if (infectedBox.IsVisible)
 			{
 				offset += 60;
@@ -770,8 +773,6 @@ namespace SDG.Unturned
 
 			statusIconsContainer.SizeOffset_X = offset - 10;
 			statusIconsContainer.IsVisible = offset > 0;
-
-			RefreshMoodles();
 		}
 
 		private static void updateLifeBoxVisibility()
@@ -886,7 +887,7 @@ namespace SDG.Unturned
 
 			// Same map, mode and plugin rules as the meters.
 			moodlesPanel?.SetAllowed(foodVisible, waterVisible, virusVisible, staminaVisible);
-			RefreshMoodles();
+			updateIcons();
 
 			lifeBox.SizeOffset_Y = lifeBoxOffset - 5;
 			lifeBox.PositionOffset_Y = -lifeBox.SizeOffset_Y;
@@ -899,6 +900,7 @@ namespace SDG.Unturned
 			bool visible = vehicleVisibleByDefault;
 			visible &= Player.LocalPlayer.isPluginWidgetFlagActive(EPluginWidgetFlags.ShowVehicleStatus);
 			vehicleBox.IsVisible = visible;
+			UpdateMoodlesPosition();
 		}
 
 		private static void onBleedingUpdated(bool newBleeding)
@@ -1170,12 +1172,15 @@ namespace SDG.Unturned
 
 		internal static void UpdateTrackedQuest()
 		{
+			trackedQuestConditionsHeight = 0;
+
 			QuestAsset asset = Player.LocalPlayer.quests.GetTrackedQuest();
 
 			if (asset == null)
 			{
 				trackedQuestTitle.IsVisible = false;
 				trackedQuestBar.IsVisible = false;
+				UpdateMoodlesPosition();
 
 				return;
 			}
@@ -1232,10 +1237,14 @@ namespace SDG.Unturned
 
 					areAllConditionsMet = false;
 				}
+
+				// Last label starts at offset - 20 and is 30 tall.
+				trackedQuestConditionsHeight = offset + 10;
 			}
 
 			trackedQuestTitle.IsVisible = !areAllConditionsMet;
 			trackedQuestBar.IsVisible = trackedQuestTitle.IsVisible;
+			UpdateMoodlesPosition();
 		}
 
 		private static void OnTrackedQuestUpdated(PlayerQuests quests)
@@ -2369,7 +2378,6 @@ namespace SDG.Unturned
 			arrestBox.IsVisible = false;
 
 			InitializeMoodles();
-			updateIcons();
 			updateLifeBoxVisibility();
 			UpdateVehicleBoxVisibility();
 

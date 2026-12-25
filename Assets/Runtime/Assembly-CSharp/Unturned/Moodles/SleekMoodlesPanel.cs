@@ -7,8 +7,8 @@ namespace SDG.Unturned
 	/// </summary>
 	public class SleekMoodlesPanel : SleekWrapper
 	{
-		private const int ROW_HEIGHT = 50;
-		private const int ROW_SPACING = 10;
+		private const int ROW_HEIGHT = 40;
+		private const int ROW_SPACING = 6;
 
 		// Indexed by EMoodle.
 		private static readonly string[] ICON_NAMES = { "Starved", "Dehydrated", "Infected", "Stamina" };
@@ -45,6 +45,14 @@ namespace SDG.Unturned
 			allowed[(int) EMoodle.Thirst] = water;
 			allowed[(int) EMoodle.Sickness] = virus;
 			allowed[(int) EMoodle.Exertion] = stamina;
+		}
+
+		/// <summary>
+		/// True only if the panel and this moodle's row are both on screen.
+		/// </summary>
+		public bool IsShowing(EMoodle moodle)
+		{
+			return IsVisible && rows[(int) moodle].IsVisible;
 		}
 
 		public void Refresh(PlayerLife life)
