@@ -2,7 +2,7 @@ namespace SDG.Unturned
 {
 	/// <summary>
 	/// Server-side carried weight. Diagnostic only: it has no effect on gameplay.
-	/// Counts inventory pages before STORAGE plus worn clothing.
+	/// The rules are in <see cref="CarriedWeightCalculator"/>.
 	/// </summary>
 	public partial class PlayerInventory
 	{
@@ -13,6 +13,11 @@ namespace SDG.Unturned
 
 		private bool isCarriedWeightDirty;
 		private float loggedCarriedWeightKg = -1.0f;
+
+		private bool isTrackingCarriedWeight;
+		private byte weighedEquippedPage;
+		private byte weighedEquippedX;
+		private byte weighedEquippedY;
 
 		private void InitializeCarriedWeight()
 		{
@@ -26,6 +31,7 @@ namespace SDG.Unturned
 
 			// Loading does not raise inventory or clothing events.
 			isCarriedWeightDirty = true;
+			isTrackingCarriedWeight = true;
 		}
 
 		private void OnClothingChangedForWeight(ushort id, byte quality, byte[] state)
@@ -46,49 +52,33 @@ namespace SDG.Unturned
 		/// </summary>
 		private void LateUpdate()
 		{
+			if (!isTrackingCarriedWeight)
+				return;
+
+			// Equipping does not move the item, so no inventory event is raised. Comparing here
+			// also covers code which resets the equipped position without raising an event.
+			PlayerEquipment equipment = player.equipment;
+			if (equipment.equippedPage != weighedEquippedPage
+				|| equipment.equipped_x != weighedEquippedX
+				|| equipment.equipped_y != weighedEquippedY)
+			{
+				weighedEquippedPage = equipment.equippedPage;
+				weighedEquippedX = equipment.equipped_x;
+				weighedEquippedY = equipment.equipped_y;
+				isCarriedWeightDirty = true;
+			}
+
 			if (!isCarriedWeightDirty)
 				return;
 
 			isCarriedWeightDirty = false;
-			CarriedWeightKg = CalculateCarriedWeightKg();
+			CarriedWeightKg = CarriedWeightCalculator.Calculate(player);
 
 			if (UnityEngine.Mathf.Approximately(CarriedWeightKg, loggedCarriedWeightKg))
 				return;
 
 			loggedCarriedWeightKg = CarriedWeightKg;
 			UnturnedLog.info($"[Weight] {channel.owner.playerID.characterName} ({channel.owner.playerID.steamID}): {CarriedWeightKg:F2} kg");
-		}
-
-		private float CalculateCarriedWeightKg()
-		{
-			float total = 0.0f;
-
-			for (byte page = 0; page < STORAGE; page++)
-			{
-				foreach (ItemJar jar in items[page].items)
-				{
-					ItemAsset asset = jar.GetAsset();
-					float unitWeightKg = asset != null ? asset.weightKg : ItemAsset.DEFAULT_WEIGHT_KG;
-					// Amount is the number of units (e.g. rounds). An empty item still exists, so it counts as one.
-					total += unitWeightKg * UnityEngine.Mathf.Max(jar.item.amount, 1);
-				}
-			}
-
-			PlayerClothing clothing = player.clothing;
-			total += GetWornWeightKg(clothing.shirtAsset);
-			total += GetWornWeightKg(clothing.pantsAsset);
-			total += GetWornWeightKg(clothing.hatAsset);
-			total += GetWornWeightKg(clothing.backpackAsset);
-			total += GetWornWeightKg(clothing.vestAsset);
-			total += GetWornWeightKg(clothing.maskAsset);
-			total += GetWornWeightKg(clothing.glassesAsset);
-
-			return total;
-		}
-
-		private static float GetWornWeightKg(ItemAsset asset)
-		{
-			return asset != null ? asset.weightKg : 0.0f;
 		}
 	}
 }

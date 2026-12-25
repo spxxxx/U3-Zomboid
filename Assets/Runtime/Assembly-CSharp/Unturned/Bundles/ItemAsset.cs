@@ -505,7 +505,8 @@ namespace SDG.Unturned
 		public const float DEFAULT_WEIGHT_KG = 0.5f;
 
 		/// <summary>
-		/// Weight of one unit (see Item.amount), from the optional "Weight_Kg" value. Never negative.
+		/// From the optional "Weight_Kg" value. Never negative. Total weight of one instance, except for
+		/// magazines (per round) and fuel or refill containers (empty). See CarriedWeightCalculator.
 		/// </summary>
 		public float weightKg { get; private set; } = DEFAULT_WEIGHT_KG;
 
