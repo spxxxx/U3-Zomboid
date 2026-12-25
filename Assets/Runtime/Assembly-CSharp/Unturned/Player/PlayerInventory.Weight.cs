@@ -68,7 +68,9 @@ namespace SDG.Unturned
 				foreach (ItemJar jar in items[page].items)
 				{
 					ItemAsset asset = jar.GetAsset();
-					total += asset != null ? asset.weightKg : ItemAsset.DEFAULT_WEIGHT_KG;
+					float unitWeightKg = asset != null ? asset.weightKg : ItemAsset.DEFAULT_WEIGHT_KG;
+					// Amount is the number of units (e.g. rounds). An empty item still exists, so it counts as one.
+					total += unitWeightKg * UnityEngine.Mathf.Max(jar.item.amount, 1);
 				}
 			}
 
