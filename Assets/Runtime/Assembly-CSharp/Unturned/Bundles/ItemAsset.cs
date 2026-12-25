@@ -505,8 +505,11 @@ namespace SDG.Unturned
 		public const float DEFAULT_WEIGHT_KG = 0.5f;
 
 		/// <summary>
-		/// From the optional "Weight_Kg" value. Never negative. Total weight of one instance, except for
-		/// magazines (per round) and fuel or refill containers (empty). See CarriedWeightCalculator.
+		/// From the optional "Weight_Kg" value, or <see cref="DEFAULT_WEIGHT_KG"/> if missing or invalid.
+		/// For magazines (<see cref="ItemMagazineAsset"/>) it is the weight of one round and is multiplied
+		/// by Item.amount, so an empty magazine weighs nothing. For every other inventory item it is the
+		/// weight of the whole instance, ignoring amount, quality and state (including fuel, water, loaded
+		/// ammunition and attachments). Location multipliers are applied by CarriedWeightCalculator.
 		/// </summary>
 		public float weightKg { get; private set; } = DEFAULT_WEIGHT_KG;
 

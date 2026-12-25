@@ -47,7 +47,7 @@ namespace SDG.Unturned
 
 		/// <summary>
 		/// Weight of an inventory item before any location multiplier.
-		/// Item.amount is only used for magazines, where it is the number of rounds.
+		/// See <see cref="ItemAsset.weightKg"/>.
 		/// </summary>
 		public static float GetInstanceWeightKg(ItemJar jar)
 		{
@@ -55,27 +55,11 @@ namespace SDG.Unturned
 			if (asset == null)
 				return ItemAsset.DEFAULT_WEIGHT_KG;
 
-			Item item = jar.item;
-
+			// For magazines the amount is the number of rounds.
 			if (asset is ItemMagazineAsset)
-				return asset.weightKg * item.amount;
+				return asset.weightKg * jar.item.amount;
 
-			if (asset is ItemFuelAsset fuelAsset)
-			{
-				if (fuelAsset.fuel == 0 || item.state.Length < 2)
-					return asset.weightKg;
-
-				float fraction = (float) System.BitConverter.ToUInt16(item.state, 0) / fuelAsset.fuel;
-				return asset.weightKg + fuelAsset.contentWeightKg * UnityEngine.Mathf.Clamp01(fraction);
-			}
-
-			if (asset is ItemRefillAsset refillAsset)
-			{
-				// Water containers are either empty or full.
-				bool isFull = item.state.Length > 0 && item.state[0] != (byte) ERefillWaterType.EMPTY;
-				return isFull ? asset.weightKg + refillAsset.contentWeightKg : asset.weightKg;
-			}
-
+			// Fuel and water containers have no data for the mass of their content.
 			return asset.weightKg;
 		}
 
