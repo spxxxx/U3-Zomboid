@@ -61,6 +61,9 @@ namespace SDG.Unturned
 		private static ISleekButton[] headers;
 		private static SleekItemIcon[] headerItemIcons;
 		private static SleekItems[] items;
+		private static SleekNearbyItemList nearbyItemList;
+		// UI-owned click surface keeps AREA a discard destination even without a grid (IMGUI).
+		private static ISleekButton nearbyDropTarget;
 
 		/// <summary>
 		/// Contains inspect item box and invisible button.
@@ -254,6 +257,9 @@ namespace SDG.Unturned
 			{
 				container.areItemsEnabled = enabled;
 			}
+
+			nearbyItemList.areRowsEnabled = enabled;
+			nearbyDropTarget.IsVisible = !enabled && isDragging;
 		}
 
 		/// <summary>
@@ -1150,6 +1156,48 @@ namespace SDG.Unturned
 			startDrag();
 		}
 
+		private static bool isNearbyItemAvailable(ItemJar jar)
+		{
+			return jar != null && areaItems.FindIndexOfJar(jar) >= 0 &&
+				jar.interactableItem != null && jar.interactableItem.transform.parent != null;
+		}
+
+		private static void onSelectedNearbyItem(ItemJar jar)
+		{
+			ConsumeEvent();
+			if (!active || !PlayerDashboardUI.active || isDragging || !isNearbyItemAvailable(jar))
+				return;
+
+			onSelectedItem(PlayerInventory.AREA, jar.x, jar.y);
+		}
+
+		private static void onGrabbedNearbyItem(ItemJar jar)
+		{
+			ConsumeEvent();
+			if (!active || !PlayerDashboardUI.active || isDragging || !isNearbyItemAvailable(jar))
+				return;
+
+			if (InputEx.GetKey(ControlsSettings.other))
+			{
+				ItemManager.takeItem(jar.interactableItem.transform.parent, 255, 255, 0, 255);
+				return;
+			}
+
+			dragJar = jar;
+			// Both fields are SleekItem. Destinations use dragSource as a non-null sentinel,
+			// not as the row's geometry; dragItem is the existing grid-shaped preview.
+			dragSource = dragItem;
+			dragFromPage = PlayerInventory.AREA;
+			dragFrom_x = jar.x;
+			dragFrom_y = jar.y;
+			dragFromRot = jar.rot;
+			dragOffset = new Vector2(-jar.size_x * 25.0f, -jar.size_y * 25.0f);
+			updatePivot();
+			dragItem.updateItem(jar);
+			refreshDraggedVisualPosition();
+			startDrag();
+		}
+
 		// Called then clicking on the grid
 		private static void onPlacedItem(byte page, byte x, byte y)
 		{
@@ -1457,29 +1505,42 @@ namespace SDG.Unturned
 			pendingItemsInRadius.Add(interactableItem);
 		}
 
+		private static void cancelNearbyInteraction(ItemJar jar)
+		{
+			if (isDragging && dragFromPage == PlayerInventory.AREA && object.ReferenceEquals(dragJar, jar))
+				stopDrag(); // Restore rotation before releasing the row or its interactable.
+
+			if (selectedPage == PlayerInventory.AREA && object.ReferenceEquals(selectedJar, jar))
+				closeSelection();
+		}
+
+		private static void removeNearbyItem(ItemJar jar)
+		{
+			cancelNearbyInteraction(jar);
+			int index = areaItems.FindIndexOfJar(jar);
+			if (index >= 0)
+				areaItems.removeItem((byte) index);
+			nearbyItemList.removeItem(jar);
+
+			InteractableItem interactable = jar.interactableItem;
+			if (interactable != null && object.ReferenceEquals(interactable.jar, jar))
+				interactable.jar = null;
+			jar.interactableItem = null;
+		}
+
 		private static void onItemDropRemoved(Transform model, InteractableItem interactableItem)
 		{
 			if (!active || !PlayerDashboardUI.active)
-			{
 				return;
-			}
 
+			// Queue removal is stable, including a drop removed before its row is created.
+			pendingItemsInRadius.Remove(interactableItem);
 			ItemJar jar = interactableItem.jar;
-
-			if (jar == null)
-			{
+			if (jar == null || areaItems.FindIndexOfJar(jar) < 0)
 				return;
-			}
 
-			int index = areaItems.FindIndexOfJar(jar);
-			if (index < 0)
-			{
-				pendingItemsInRadius.RemoveFast(interactableItem);
-				return;
-			}
-
-			areaItems.removeItem((byte) index);
-			items[PlayerInventory.AREA - PlayerInventory.SLOTS].removeItem(jar);
+			removeNearbyItem(jar);
+			updateBoxAreas();
 		}
 
 		private static void onSeated(bool isDriver, bool inVehicle, bool wasVehicle, InteractableVehicle oldVehicle, InteractableVehicle newVehicle)
@@ -1774,13 +1835,18 @@ namespace SDG.Unturned
 			pendingItemsInRadius.Clear();
 			ItemManager.findSimulatedItemsInRadius(eyesPosition, 16.0f, pendingItemsInRadius);
 
+			if (isDragging && dragFromPage == PlayerInventory.AREA)
+				stopDrag();
+			if (selectedPage == PlayerInventory.AREA)
+				closeSelection();
+
 			areaItems.clear();
 			areaItems.resize(8, 3);
 			Player.LocalPlayer.inventory.replaceItems(PlayerInventory.AREA, areaItems);
 
-			SleekItems itemsUI = items[PlayerInventory.AREA - PlayerInventory.SLOTS];
-			itemsUI.clear();
-			itemsUI.resize(areaItems.width, areaItems.height);
+			nearbyItemList.clear();
+			// Keep the compatibility entry empty and hidden; other pages still use items[].
+			items[PlayerInventory.AREA - PlayerInventory.SLOTS].clear();
 
 			updateBoxAreas();
 		}
@@ -1848,6 +1914,8 @@ namespace SDG.Unturned
 			{
 				if (headers[index].IsVisible)
 				{
+					ISleekElement pageElement = index == PlayerInventory.AREA - PlayerInventory.SLOTS
+						? (ISleekElement) nearbyItemList : items[index];
 					if (cachedIsSplitClothingArea && (index == PlayerInventory.STORAGE - PlayerInventory.SLOTS || index == PlayerInventory.AREA - PlayerInventory.SLOTS))
 					{
 						if (headers[index].Parent != areaBox)
@@ -1855,15 +1923,15 @@ namespace SDG.Unturned
 							areaBox.AddChild(headers[index]);
 						}
 
-						if (items[index].Parent != areaBox)
+						if (pageElement.Parent != areaBox)
 						{
-							areaBox.AddChild(items[index]);
+							areaBox.AddChild(pageElement);
 						}
 
 						headers[index].PositionOffset_Y = offsetArea_y;
-						items[index].PositionOffset_Y = offsetArea_y + 70;
+						pageElement.PositionOffset_Y = offsetArea_y + 70;
 
-						offsetArea_y += items[index].SizeOffset_Y + 80;
+						offsetArea_y += pageElement.SizeOffset_Y + 80;
 					}
 					else
 					{
@@ -1872,15 +1940,15 @@ namespace SDG.Unturned
 							clothingBox.AddChild(headers[index]);
 						}
 
-						if (items[index].Parent != clothingBox)
+						if (pageElement.Parent != clothingBox)
 						{
-							clothingBox.AddChild(items[index]);
+							clothingBox.AddChild(pageElement);
 						}
 
 						headers[index].PositionOffset_Y = offsetClothing_y;
-						items[index].PositionOffset_Y = offsetClothing_y + 70;
+						pageElement.PositionOffset_Y = offsetClothing_y + 70;
 
-						offsetClothing_y += items[index].SizeOffset_Y + 80;
+						offsetClothing_y += pageElement.SizeOffset_Y + 80;
 					}
 				}
 			}
@@ -2439,6 +2507,11 @@ namespace SDG.Unturned
 
 		private static void createElementForNearbyDrop(InteractableItem interactableItem)
 		{
+			// Preserve the existing 200-item limit and avoid duplicate rows/phantom storage.
+			if (areaItems.getItemCount() >= 200 ||
+				(interactableItem.jar != null && areaItems.FindIndexOfJar(interactableItem.jar) >= 0))
+				return;
+
 			while (true)
 			{
 				if (areaItems.tryAddItem(interactableItem.item))
@@ -2471,26 +2544,33 @@ namespace SDG.Unturned
 				}
 			}
 
-			SleekItems itemsUI = items[PlayerInventory.AREA - PlayerInventory.SLOTS];
-			itemsUI.resize(areaItems.width, areaItems.height);
-			itemsUI.addItem(jar);
+			nearbyItemList.addItem(jar);
 		}
 
 		public static void updateNearbyDrops()
 		{
-			if (!active || pendingItemsInRadius.Count < 1)
+			if (!active || !PlayerDashboardUI.active)
 				return;
 
-			int oldHeight = areaItems.height;
+			int oldCount = areaItems.getItemCount();
+			// Region cleanup can destroy a drop without invoking onItemDropRemoved.
+			// Sweep even when the arrival queue is empty, before leaving stale interactions.
+			for (int index = areaItems.getItemCount() - 1; index >= 0; --index)
+			{
+				ItemJar jar = areaItems.getItem((byte) index);
+				if (!isNearbyItemAvailable(jar))
+					removeNearbyItem(jar);
+			}
+			bool layoutChanged = areaItems.getItemCount() != oldCount;
 
 			Vector3 eyesPosition = Player.LocalPlayer.look.GetEyesPositionWithoutLeaning();
 
 			const int elementsPerUpdate = 20;
-			int endIndex = Mathf.Max(0, pendingItemsInRadius.Count - elementsPerUpdate);
-			for (int index = pendingItemsInRadius.Count - 1; index >= endIndex; --index)
+			int count = Mathf.Min(elementsPerUpdate, pendingItemsInRadius.Count);
+			for (int index = 0; index < count; ++index)
 			{
-				InteractableItem interactableItem = pendingItemsInRadius[index];
-				pendingItemsInRadius.RemoveAt(index);
+				InteractableItem interactableItem = pendingItemsInRadius[0];
+				pendingItemsInRadius.RemoveAt(0); // FIFO, including across update batches.
 
 				if (interactableItem == null)
 				{
@@ -2528,10 +2608,8 @@ namespace SDG.Unturned
 				createElementForNearbyDrop(interactableItem);
 			}
 
-			if (areaItems.height > oldHeight)
-			{
+			if (layoutChanged || areaItems.getItemCount() != oldCount)
 				updateBoxAreas();
-			}
 		}
 
 		private static void PlayInventoryAudio(ItemAsset item)
@@ -2806,6 +2884,23 @@ namespace SDG.Unturned
 				items[index].onPlacedItem = onPlacedItem;
 				clothingBox.AddChild(items[index]);
 			}
+
+			// AREA = 8 and SLOTS = 2 on the baseline: compatibility index is items[6].
+			items[PlayerInventory.AREA - PlayerInventory.SLOTS].IsVisible = false;
+			nearbyItemList = new SleekNearbyItemList();
+			nearbyItemList.onSelectedItem = onSelectedNearbyItem;
+			nearbyItemList.onGrabbedItem = onGrabbedNearbyItem;
+			clothingBox.AddChild(nearbyItemList);
+
+			nearbyDropTarget = Glazier.Get().CreateButton();
+			nearbyDropTarget.SizeScale_X = 1.0f;
+			nearbyDropTarget.SizeScale_Y = 1.0f;
+			nearbyDropTarget.SizeOffset_Y = 30; // Also allow a click below an empty list.
+			nearbyDropTarget.BackgroundColor = new SleekColor(ESleekTint.BACKGROUND, 0.0f);
+			nearbyDropTarget.OnClicked += element => onClickedDuringDrag();
+			nearbyDropTarget.OnRightClicked += element => onRightClickedDuringDrag();
+			nearbyDropTarget.IsVisible = false;
+			nearbyItemList.AddChild(nearbyDropTarget);
 
 			areaItems = new Items(PlayerInventory.AREA);
 
