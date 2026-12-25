@@ -25,7 +25,7 @@ namespace SDG.Unturned
 
 	public delegate void DropItemRequestHandler(PlayerInventory inventory, Item item, ref bool shouldAllow);
 
-	public class PlayerInventory : PlayerCaller
+	public partial class PlayerInventory : PlayerCaller
 	{
 		public static readonly ushort[] LOADOUT = { };//{253, 380, 381, 381, 381, 381, 381, 31, 31, 35, 322, 36, 36, 36, 36, 36, 36, 33, 33, 33, 33, 32, 34, 319, 443, 443, 443, 443, 442, 442, 442, 442, 316};
 		public static readonly ushort[] HORDE = { 97, 98, 98, 98 };
@@ -1722,6 +1722,8 @@ namespace SDG.Unturned
 
 		private void onItemsResized(byte page, byte newWidth, byte newHeight)
 		{
+			MarkCarriedWeightDirty(page);
+
 			if (!channel.IsLocalPlayer && Provider.isServer && ownerHasInventory)
 			{
 				SendSize.Invoke(GetNetId(), ENetReliability.Reliable, channel.GetOwnerTransportConnection(), page, newWidth, newHeight);
@@ -1741,6 +1743,8 @@ namespace SDG.Unturned
 
 		private void onItemAdded(byte page, byte index, ItemJar jar)
 		{
+			MarkCarriedWeightDirty(page);
+
 			if (!channel.IsLocalPlayer && Provider.isServer && ownerHasInventory)
 			{
 				sendItemAdd(page, jar);
@@ -1753,6 +1757,8 @@ namespace SDG.Unturned
 
 		private void onItemRemoved(byte page, byte index, ItemJar jar)
 		{
+			MarkCarriedWeightDirty(page);
+
 			if (Provider.isServer)
 			{
 				if (!channel.IsLocalPlayer && ownerHasInventory)
@@ -1773,6 +1779,8 @@ namespace SDG.Unturned
 
 		private void onItemDiscarded(byte page, byte index, ItemJar jar)
 		{
+			MarkCarriedWeightDirty(page);
+
 			bool shouldSpawnInteractableItem = true;
 			if (player.life.isDead)
 			{
@@ -1853,6 +1861,8 @@ namespace SDG.Unturned
 				}
 
 				load();
+
+				InitializeCarriedWeight();
 			}
 		}
 
